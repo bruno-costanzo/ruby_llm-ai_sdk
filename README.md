@@ -1,5 +1,7 @@
 # ruby_llm-ai_sdk
 
+[![Gem Version](https://badge.fury.io/rb/ruby_llm-ai_sdk.svg)](https://rubygems.org/gems/ruby_llm-ai_sdk) [![CI](https://github.com/bruno-costanzo/ruby_llm-ai_sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/bruno-costanzo/ruby_llm-ai_sdk/actions/workflows/ci.yml)
+
 Stream [RubyLLM](https://rubyllm.com) chats to the [AI SDK](https://ai-sdk.dev) `useChat` hook.
 
 The AI SDK's React hooks speak the [UI message stream protocol](https://ai-sdk.dev/docs/ai-sdk-ui/stream-protocol): Server-Sent Events that carry text deltas, reasoning, tool calls, tool results and approval requests. This gem emits that protocol from a RubyLLM chat, so a React or Next.js front end talks to a Ruby backend the same way it talks to a Node one, tool calls and human approvals included.
