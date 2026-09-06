@@ -12,7 +12,7 @@ module RubyLLM
     #   request.approvals # => []
     #
     class Request
-      DATA_URL = %r{\Adata:[^,]*;base64,(?<data>.*)\z}m # :nodoc:
+      DATA_URL = /\Adata:[^,]*;base64,(?<data>.*)\z/m # :nodoc:
 
       # One decision on a tool call that required approval.
       Approval = Struct.new(:tool_call_id, :approved, keyword_init: true) do
@@ -71,6 +71,7 @@ module RubyLLM
       end
 
       private
+
       def file_source(part)
         match = DATA_URL.match(part['url'].to_s)
         return part['url'] unless match
