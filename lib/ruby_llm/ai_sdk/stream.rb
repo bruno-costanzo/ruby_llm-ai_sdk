@@ -30,12 +30,12 @@ module RubyLLM
 
       # Handles one +useChat+ request end to end. Records the approval
       # decisions when the request carries them and continues the parked
-      # turn, otherwise asks the last user message. Returns the final
-      # Message.
+      # turn, otherwise asks the last user message with its files attached.
+      # Returns the final Message.
       def serve(request)
         request = Request.parse(request) if request.is_a?(String)
         request = Request.new(request) if request.is_a?(Hash)
-        return ask(request.text) if request.approvals.empty?
+        return ask(request.text, with: request.files) if request.approvals.empty?
 
         request.approvals.each { |approval| decide(approval) }
         complete(message_id: request.message_id)

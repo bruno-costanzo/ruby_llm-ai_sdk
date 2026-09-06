@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- Files attached to a `useChat` message reach the chat: hosted files by URL, data URLs decoded into attachments.
+- `examples/` holds the Rails and Next.js pair the gem was verified with end to end.
+
 ## 0.1.0
 
 - `RubyLLM::AiSdk::Stream` writes a chat turn as AI SDK UI message stream events: text, reasoning, tool calls, tool results, and approval requests.

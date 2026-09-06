@@ -104,6 +104,17 @@ RSpec.describe RubyLLM::AiSdk::Stream do
     expect(chat.messages.first.content).to eq('Hello')
   end
 
+  it 'attaches the files of a useChat message' do
+    chat = stubbed_chat(turn(chunk('Read.'), assistant('Read.')))
+    file = { type: 'file', mediaType: 'text/plain', filename: 'note.txt',
+             url: "data:text/plain;base64,#{Base64.strict_encode64('hi')}" }
+    body = { messages: [{ role: 'user', parts: [{ type: 'text', text: 'Read this' }, file] }] }.to_json
+
+    described_class.new(chat, io).serve(body)
+
+    expect(chat.messages.first.attachments.map(&:filename)).to eq(['note.txt'])
+  end
+
   it 'emits an error event, terminates the stream and re-raises' do
     chat = stubbed_chat(->(*, **) { raise RubyLLM::Error, 'boom' })
 

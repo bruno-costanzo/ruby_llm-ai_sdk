@@ -3,6 +3,6 @@
 module RubyLLM
   module AiSdk
     # The version of the ruby_llm-ai_sdk gem, as a string.
-    VERSION = '0.1.0'
+    VERSION = '0.2.0'
   end
 end

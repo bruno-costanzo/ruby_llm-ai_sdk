@@ -41,6 +41,28 @@ RSpec.describe RubyLLM::AiSdk::Request do
     expect(request.approvals.map(&:approved?)).to eq([true, false])
   end
 
+  it 'decodes data URL files and passes hosted files through' do
+    encoded = Base64.strict_encode64('hello')
+    parts = [{ 'type' => 'text', 'text' => 'Read this' },
+             { 'type' => 'file', 'mediaType' => 'text/plain', 'filename' => 'note.txt',
+               'url' => "data:text/plain;base64,#{encoded}" },
+             { 'type' => 'file', 'mediaType' => 'image/png', 'url' => 'https://example.com/a.png' }]
+    request = described_class.new('messages' => [{ 'role' => 'user', 'parts' => parts }])
+
+    decoded, hosted = request.files
+    expect(decoded).to be_a(RubyLLM::Attachment)
+    expect(decoded.filename).to eq('note.txt')
+    expect(decoded.source.read).to eq('hello')
+    expect(hosted).to eq('https://example.com/a.png')
+  end
+
+  it 'has no files when the last message is not from the user' do
+    request = described_class.new('messages' => [{ 'role' => 'assistant',
+                                                   'parts' => [{ 'type' => 'file', 'url' => 'x' }] }])
+
+    expect(request.files).to be_empty
+  end
+
   it 'tolerates an empty body' do
     request = described_class.new({})
 

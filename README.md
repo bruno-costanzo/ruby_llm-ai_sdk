@@ -39,7 +39,9 @@ const { messages, sendMessage, addToolApprovalResponse } = useChat({
 });
 ```
 
-`stream_chat` reads the body `useChat` posts. When the last message is from the user, it asks it. When the last assistant message carries approval decisions, it records them with `chat.approve` or `chat.deny` and continues the parked turn.
+`stream_chat` reads the body `useChat` posts. When the last message is from the user, it asks it, with any attached files passed to `chat.ask` as attachments. When the last assistant message carries approval decisions, it records them with `chat.approve` or `chat.deny` and continues the parked turn.
+
+[`examples/`](examples/) holds a complete pair, a Rails API app and a Next.js page, that exercises text, tools, approval and denial through a browser.
 
 ## Usage anywhere else
 
@@ -88,6 +90,10 @@ Declare a tool with `requires_approval` and the turn stops before it runs. The c
 - **A Stream is one turn.** It registers a callback on the chat it wraps and only writes while its own turn runs, so a chat can be streamed turn after turn, with one Stream per request.
 - **Tool results come from the transcript, not the callback.** RubyLLM's `after_tool_result` does not carry the tool call id, so results are read from the tool messages appended to the chat. That also keeps concurrent tool execution correct.
 - **Steps follow model responses.** Each assistant message closes a step; a text or reasoning chunk that arrives with no step open opens one.
+
+## Files
+
+`useChat` sends file parts as data URLs by default, or as hosted URLs when you upload them yourself. Both reach `chat.ask` through `with:`: hosted files as their URL, data URLs decoded into a `RubyLLM::Attachment` that keeps the filename, so RubyLLM detects the type and sends it the way the provider expects.
 
 ## Development
 

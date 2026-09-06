@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
+require 'base64'
 require 'json'
 require 'securerandom'
+require 'stringio'
 require 'ruby_llm'
 require_relative 'ai_sdk/version'
 require_relative 'ai_sdk/request'

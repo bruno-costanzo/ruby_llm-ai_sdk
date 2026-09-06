@@ -12,6 +12,8 @@ module RubyLLM
     #   request.approvals # => []
     #
     class Request
+      DATA_URL = %r{\Adata:[^,]*;base64,(?<data>.*)\z}m # :nodoc:
+
       # One decision on a tool call that required approval.
       Approval = Struct.new(:tool_call_id, :approved, keyword_init: true) do
         # Returns whether the person approved the tool call.
@@ -49,6 +51,15 @@ module RubyLLM
         parts_of_type('text').map { |part| part['text'] }.join("\n")
       end
 
+      # Returns the files attached to the last user message as sources
+      # Chat#ask accepts with +with:+. Hosted files come through as their
+      # URL; data URLs are decoded into an Attachment with the file's name.
+      def files
+        return [] unless last_message&.fetch('role', nil) == 'user'
+
+        parts_of_type('file').map { |part| file_source(part) }
+      end
+
       # Returns the Approval decisions recorded on the last assistant
       # message, an empty array when there are none.
       def approvals
@@ -60,6 +71,12 @@ module RubyLLM
       end
 
       private
+      def file_source(part)
+        match = DATA_URL.match(part['url'].to_s)
+        return part['url'] unless match
+
+        RubyLLM::Attachment.new(StringIO.new(Base64.decode64(match[:data])), filename: part['filename'])
+      end
 
       def last_message
         messages.last
