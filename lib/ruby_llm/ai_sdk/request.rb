@@ -12,7 +12,8 @@ module RubyLLM
     #   request.approvals # => []
     #
     class Request
-      DATA_URL = %r{\Adata:[^,]*;base64,(?<data>.*)\z}m # :nodoc:
+      WEB_URL = %r{\Ahttps?://}i # :nodoc:
+      DATA_URL = /\Adata:[^,]*;base64,(?<data>.*)\z/m # :nodoc:
 
       # One decision on a tool call that required approval.
       Approval = Struct.new(:tool_call_id, :approved, keyword_init: true) do
@@ -54,6 +55,8 @@ module RubyLLM
       # Returns the files attached to the last user message as sources
       # Chat#ask accepts with +with:+. Hosted files come through as their
       # URL; data URLs are decoded into an Attachment with the file's name.
+      # Raises ArgumentError for any other URL, which RubyLLM would read as
+      # a path on the server.
       def files
         return [] unless last_message&.fetch('role', nil) == 'user'
 
@@ -71,9 +74,13 @@ module RubyLLM
       end
 
       private
+
       def file_source(part)
-        match = DATA_URL.match(part['url'].to_s)
-        return part['url'] unless match
+        url = part['url'].to_s
+        return url if url.match?(WEB_URL)
+
+        match = DATA_URL.match(url)
+        raise ArgumentError, 'A file needs an http, https or base64 data URL.' unless match
 
         RubyLLM::Attachment.new(StringIO.new(Base64.decode64(match[:data])), filename: part['filename'])
       end

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Security: `Request#files` raises `ArgumentError` for anything but http, https and base64 data URLs. RubyLLM reads other strings as paths, so a client could attach files from the server.
+
 ## 0.2.0
 
 - Files attached to a `useChat` message reach the chat: hosted files by URL, data URLs decoded into attachments.
