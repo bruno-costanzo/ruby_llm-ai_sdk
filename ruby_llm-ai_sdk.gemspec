@@ -10,7 +10,8 @@ Gem::Specification.new do |spec|
 
   spec.summary = 'Stream RubyLLM chats to the AI SDK useChat hook.'
   spec.description = 'Emits the AI SDK UI message stream protocol from RubyLLM chats, so React front ends ' \
-                     'built with useChat talk to a Ruby backend: text, reasoning, tool calls and approvals.'
+                     'built with useChat talk to a Ruby backend: text, reasoning, tool calls, approvals, ' \
+                     'questions, sources and files.'
   spec.homepage = 'https://github.com/bruno-costanzo/ruby_llm-ai_sdk'
   spec.license = 'MIT'
   spec.required_ruby_version = '>= 3.2'

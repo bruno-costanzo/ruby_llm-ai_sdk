@@ -4,8 +4,8 @@ module RubyLLM
   module AiSdk
     # Writes one assistant turn of a Chat to an IO as AI SDK UI message
     # stream events. Text, reasoning and tool inputs stream as they arrive,
-    # tool results, files and sources follow, and a turn that waits on a
-    # person ends with what it waits for: approvals and questions.
+    # tool results, files and sources follow, and a turn that has to wait
+    # ends with what it waits for: approvals, questions and tasks.
     #
     #   stream = RubyLLM::AiSdk::Stream.new(chat, response.stream)
     #   stream.ask "Refund order 42"
@@ -38,7 +38,8 @@ module RubyLLM
       # Handles one +useChat+ request end to end. Asks the last message when
       # it comes from the user, with its files attached. Otherwise records
       # the approval decisions and answers the request carries and continues
-      # the turn. Returns the final Message.
+      # the turn. Returns the final Message, or +nil+ when the chat was
+      # cancelled.
       def serve(request)
         request = Request.parse(request) unless request.is_a?(Request)
         return turn(request.message_id) { resume(request) } unless request.user_message?

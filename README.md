@@ -130,7 +130,7 @@ A tool that returns a `RubyLLM::Task` ends the turn with a `data-task` part, wit
 
 - **A Stream is one turn.** It registers a callback on the chat it wraps and only writes while its own turn runs, so a chat can be streamed turn after turn, with one Stream per request.
 - **Tool results come from the transcript, not the callback.** RubyLLM's `after_tool_result` does not carry the tool call id, so results are read from the tool messages appended to the chat. That also keeps concurrent tool execution correct.
-- **Steps follow model responses.** Each assistant message closes a step; a text or reasoning chunk that arrives with no step open opens one.
+- **Steps follow model responses.** Each assistant message closes a step; the first content of a response opens one.
 
 ## Files
 

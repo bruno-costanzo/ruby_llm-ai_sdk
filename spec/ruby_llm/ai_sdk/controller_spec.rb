@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-require 'action_controller'
-require 'ruby_llm/ai_sdk/controller'
-
 RSpec.describe RubyLLM::AiSdk::Controller do
   let(:controller_class) do
     Class.new(ActionController::Base) do
