@@ -4,7 +4,7 @@ source 'https://rubygems.org'
 
 gemspec
 
-gem 'ruby_llm', github: 'crmne/ruby_llm'
+gem 'ruby_llm', '~> 2.0.0'
 
 group :development, :test do
   gem 'actionpack', '>= 7.1'
