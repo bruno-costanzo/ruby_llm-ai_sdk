@@ -21,15 +21,11 @@ module RubyLLM
         write '[DONE]'
       end
 
-      def start_step
-        return if @step
-
-        @step = true
-        emit type: 'start-step'
-      end
-
-      def finish_step
+      # Ends the step with +events+, and opens it first when nothing streamed.
+      def finish_step(events)
+        start_step
         close_part
+        events.each { |event| emit event }
         emit type: 'finish-step'
         @step = false
         @tool_inputs.clear
@@ -64,6 +60,13 @@ module RubyLLM
       end
 
       private
+
+      def start_step
+        return if @step
+
+        @step = true
+        emit type: 'start-step'
+      end
 
       def open_part(kind)
         start_step

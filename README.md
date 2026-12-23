@@ -124,7 +124,7 @@ A question with several fields takes an object as `value`. To decline, send `{ i
 
 ### Tasks
 
-A tool that returns a `RubyLLM::Task` ends the turn with a `data-task` part, with its `status`, `message` and `pollInterval` in seconds. Call `sendMessage()` with no arguments to check on it: the turn goes on when the task has a result.
+A tool that returns a `RubyLLM::Task` ends the turn with a `data-task` part, with its `status`, `message` and `pollInterval` in seconds. Its `id` is the tool call's, as in `data-tool-progress`. Call `sendMessage()` with no arguments to check on it: the turn goes on when the task has a result.
 
 ## Design notes
 
