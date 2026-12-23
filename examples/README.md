@@ -1,6 +1,6 @@
 # Example: Rails API + Next.js `useChat`
 
-The pair used to verify the gem end to end: a Rails API app that streams a `SupportAgent` with a weather tool and an approval-gated refund tool, and a Next.js page that renders the conversation with `useChat`, including Approve and Reject buttons.
+The pair used to verify the gem end to end: a Rails API app that streams a `SupportAgent` with a weather tool, an approval-gated refund tool and a delivery tool that asks the customer for a time slot, and a Next.js page that renders the conversation with `useChat`, including the buttons to approve, reject and answer.
 
 ## Rails
 
@@ -12,7 +12,6 @@ cd hitl_rails
 Add to the Gemfile, then `bundle install`:
 
 ```ruby
-gem "ruby_llm", github: "crmne/ruby_llm"   # approvals are unreleased after 1.16
 gem "ruby_llm-ai_sdk"
 gem "rack-cors"
 ```
@@ -30,9 +29,9 @@ OPENAI_API_KEY=sk-... bin/rails server -p 3001
 ```bash
 npx create-next-app@latest hitl_next --ts --app --tailwind
 cd hitl_next
-npm install ai@ai-v6 @ai-sdk/react@ai-v6
+npm install ai @ai-sdk/react
 ```
 
 Copy `next/app/page.tsx` over the generated one and run `npm run dev -- -p 3100`. The page creates a chat on load and points `useChat` at `http://localhost:3001/chats/:id/messages`.
 
-Ask for the weather in Paris and a refund of order 42: the weather runs on its own, the refund waits for the button.
+Ask for the weather in Paris and a refund of order 42: the weather runs on its own, the refund waits for the button. Ask to book the delivery of order 42 and the tool asks you for the slot.

@@ -3,9 +3,9 @@
 module RubyLLM
   module AiSdk
     # Writes one assistant turn of a Chat to an IO as AI SDK UI message
-    # stream events. Text and reasoning stream as they arrive, tool calls
-    # and their results follow each step, and tool calls parked on an
-    # approval end the turn with an approval request.
+    # stream events. Text, reasoning and tool inputs stream as they arrive,
+    # tool results, files and sources follow, and a turn that waits on a
+    # person ends with what it waits for: approvals and questions.
     #
     #   stream = RubyLLM::AiSdk::Stream.new(chat, response.stream)
     #   stream.ask "Refund order 42"
@@ -19,30 +19,36 @@ module RubyLLM
       # The IO the events go to. Anything that responds to +write+.
       attr_reader :io
 
-      def initialize(chat, io)
+      # +metadata+ is called with the final Message of the turn. The Hash it
+      # returns reaches the client as the message's +metadata+.
+      #
+      #   Stream.new(chat, io, metadata: ->(message) { { tokens: message.tokens.output } })
+      #
+      def initialize(chat, io, metadata: nil)
         @chat = chat
         @io = io
+        @metadata = metadata
+        @writer = Writer.new(io)
         @denied = []
-        @step = false
         @active = false
         chat.after_message { |message| append(message) if @active }
+        chat.after_tool_progress { |call, progress| @writer.emit Parts.progress(call, progress) if @active }
       end
 
-      # Handles one +useChat+ request end to end. Records the approval
-      # decisions when the request carries them and continues the parked
-      # turn, otherwise asks the last user message with its files attached.
-      # Returns the final Message.
+      # Handles one +useChat+ request end to end. Asks the last message when
+      # it comes from the user, with its files attached. Otherwise records
+      # the approval decisions and answers the request carries and continues
+      # the turn. Returns the final Message.
       def serve(request)
-        request = Request.parse(request) if request.is_a?(String)
-        request = Request.new(request) if request.is_a?(Hash)
-        return ask(request.text, with: request.files) if request.approvals.empty?
+        request = Request.parse(request) unless request.is_a?(Request)
+        return turn(request.message_id) { resume(request) } unless request.user_message?
 
-        request.approvals.each { |approval| decide(approval) }
-        complete(message_id: request.message_id)
+        turn { chat.ask(request.text, with: request.files, &method(:receive)) }
       end
 
       # Asks +text+ and streams the response. Accepts the same keyword
-      # arguments as Chat#ask. Returns the final Message.
+      # arguments as Chat#ask. Returns the final Message, or +nil+ when the
+      # chat was cancelled.
       def ask(text, **options)
         turn { chat.ask(text, **options, &method(:receive)) }
       end
@@ -50,7 +56,8 @@ module RubyLLM
       # Continues a turn the chat already staged, such as one parked on an
       # approval, and streams the response. Pass the id of the assistant
       # message the client is showing as +message_id+ so it continues that
-      # message instead of starting a new one. Returns the final Message.
+      # message instead of starting a new one. Returns the final Message, or
+      # +nil+ when the chat was cancelled.
       def complete(message_id: nil)
         turn(message_id) { chat.complete(&method(:receive)) }
       end
@@ -59,118 +66,84 @@ module RubyLLM
 
       def turn(message_id = nil)
         @active = true
-        emit type: 'start', messageId: message_id || "msg_#{SecureRandom.hex(12)}"
+        @writer.emit type: 'start', messageId: message_id || "msg_#{SecureRandom.hex(12)}"
         response = yield
-        request_approvals
-        emit type: 'finish'
+        finish(response)
         response
+      rescue CancelledError
+        @writer.close_part
+        @writer.emit type: 'abort'
+        nil
       rescue StandardError => e
-        emit type: 'error', errorText: e.message
+        @writer.emit type: 'error', errorText: e.message
         raise
       ensure
-        io.write "data: [DONE]\n\n"
+        @writer.done
         @active = false
       end
 
-      def append(message)
-        message.tool_result? ? tool_output(message) : finish_step(message)
+      def finish(response)
+        chat.pending_questions.each { |question| @writer.emit Parts.question(question) }
+        chat.pending_tasks.each { |task| @writer.emit Parts.task(task) }
+        @writer.emit Parts.finish(response, response && @metadata&.call(response))
       end
 
       def receive(chunk)
-        start_step unless @step
-        reasoning(thinking_text(chunk)) if thinking_text(chunk)
-        text(chunk.content.to_s) unless chunk.content.to_s.empty?
+        @writer.delta('reasoning', chunk.thinking&.text)
+        @writer.delta('text', chunk.content)
+        chunk.tool_calls.to_h.each { |key, call| @writer.tool_input(key, call) }
       end
 
-      def start_step
-        @step = true
-        emit type: 'start-step'
+      def append(message)
+        case message.role
+        when :assistant then finish_step(message)
+        when :tool then tool_result(message)
+        when :user then @writer.emit Parts.queued_message(message)
+        end
       end
 
       def finish_step(message)
-        start_step unless @step
-        close_text
-        close_reasoning
-        message.tool_calls&.each_value do |tool_call|
-          emit type: 'tool-input-available', toolCallId: tool_call.id, toolName: tool_call.name,
-               input: tool_call.arguments
+        @writer.start_step
+        @writer.close_part
+        message.tool_calls.each { |call| @writer.emit Parts.tool_call(call) }
+        [*Parts.server_tools(message), *Parts.files(message), *Parts.sources(message)].each do |part|
+          @writer.emit part
         end
-        emit type: 'finish-step'
-        @step = false
+        @writer.finish_step
       end
 
-      def text(delta)
-        close_reasoning
-        @text_id ||= open_part('text')
-        emit type: 'text-delta', id: @text_id, delta: delta
-      end
-
-      def reasoning(delta)
-        close_text
-        @reasoning_id ||= open_part('reasoning')
-        emit type: 'reasoning-delta', id: @reasoning_id, delta: delta
-      end
-
-      def open_part(kind)
-        id = "#{kind}_#{SecureRandom.hex(8)}"
-        emit type: "#{kind}-start", id: id
-        id
-      end
-
-      def close_text
-        emit type: 'text-end', id: @text_id if @text_id
-        @text_id = nil
-      end
-
-      def close_reasoning
-        emit type: 'reasoning-end', id: @reasoning_id if @reasoning_id
-        @reasoning_id = nil
-      end
-
-      def tool_output(message)
+      def tool_result(message)
         if @denied.include?(message.tool_call_id)
-          emit type: 'tool-output-denied', toolCallId: message.tool_call_id
+          @writer.emit type: 'tool-output-denied', toolCallId: message.tool_call_id
         else
-          emit type: 'tool-output-available', toolCallId: message.tool_call_id, output: output_of(message)
+          @writer.emit Parts.tool_result(message)
         end
+        Parts.files(message).each { |file| @writer.emit file }
       end
 
-      def output_of(message)
-        JSON.parse(message.content.to_s)
-      rescue JSON::ParserError
-        message.content.to_s
+      def resume(request)
+        request.approvals.each { |approval| decide(approval) }
+        request.answers.each { |answer| record(answer) }
+        chat.complete(&method(:receive))
       end
 
-      def request_approvals
-        return unless chat.respond_to?(:pending_approvals)
-
-        chat.pending_approvals.each do |tool_call|
-          id = tool_call_id(tool_call)
-          emit type: 'tool-approval-request', toolCallId: id, approvalId: id
-        end
-      end
-
+      # Only a pending approval takes a decision, so one posted twice, or
+      # after someone else decided, changes nothing.
       def decide(approval)
-        if approval.approved?
-          chat.approve(approval.tool_call_id)
+        question = chat.pending_questions.find { |pending| pending.id == approval.tool_call_id }
+        return unless question
+        return question.approve if approval.approved?
+
+        question.decline(approval.reason)
+        @denied << approval.tool_call_id
+      end
+
+      def record(answer)
+        if answer.declined?
+          chat.decline(answer.question_id, answer.note)
         else
-          chat.deny(approval.tool_call_id)
-          @denied << approval.tool_call_id
+          chat.answer(answer.question_id, answer.value)
         end
-      end
-
-      def tool_call_id(tool_call)
-        tool_call.respond_to?(:tool_call_id) ? tool_call.tool_call_id : tool_call.id
-      end
-
-      def thinking_text(chunk)
-        thinking = chunk.thinking
-        text = thinking.respond_to?(:text) ? thinking.text : thinking
-        text.to_s.empty? ? nil : text.to_s
-      end
-
-      def emit(event)
-        io.write "data: #{JSON.generate(event)}\n\n"
       end
     end
   end
