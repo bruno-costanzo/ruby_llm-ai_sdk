@@ -4,8 +4,6 @@ source 'https://rubygems.org'
 
 gemspec
 
-gem 'ruby_llm', github: 'crmne/ruby_llm'
-
 group :development, :test do
   gem 'actionpack', '>= 7.1'
   gem 'rake'

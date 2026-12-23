@@ -22,10 +22,11 @@ module RubyLLM
       included { include ActionController::Live }
 
       # Streams one turn of +chat+ driven by +body+, the JSON +useChat+
-      # posted, and closes the response stream when the turn ends.
-      def stream_chat(chat, body = request.raw_post)
+      # posted, and closes the response stream when the turn ends. Pass
+      # +metadata:+ to attach metadata to the message, as Stream.new does.
+      def stream_chat(chat, body = request.raw_post, metadata: nil)
         HEADERS.each { |name, value| response.headers[name] = value }
-        Stream.new(chat, response.stream).serve(body)
+        Stream.new(chat, response.stream, metadata: metadata).serve(body)
       ensure
         response.stream.close
       end

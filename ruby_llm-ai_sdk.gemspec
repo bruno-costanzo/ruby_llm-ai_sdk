@@ -13,7 +13,7 @@ Gem::Specification.new do |spec|
                      'built with useChat talk to a Ruby backend: text, reasoning, tool calls and approvals.'
   spec.homepage = 'https://github.com/bruno-costanzo/ruby_llm-ai_sdk'
   spec.license = 'MIT'
-  spec.required_ruby_version = '>= 3.1.3'
+  spec.required_ruby_version = '>= 3.2'
 
   spec.metadata = {
     'homepage_uri' => spec.homepage,
@@ -25,5 +25,5 @@ Gem::Specification.new do |spec|
   spec.files = Dir['lib/**/*.rb', 'LICENSE', 'README.md', 'CHANGELOG.md']
   spec.require_paths = ['lib']
 
-  spec.add_dependency 'ruby_llm', '>= 1.16'
+  spec.add_dependency 'ruby_llm', '~> 2.2'
 end

@@ -56,6 +56,24 @@ RSpec.describe RubyLLM::AiSdk::Request do
     expect(hosted).to eq('https://example.com/a.png')
   end
 
+  it 'refuses file URLs RubyLLM would read from the server' do
+    ['/etc/passwd', 'file:///etc/passwd', nil].each do |url|
+      parts = [{ 'type' => 'file', 'url' => url }]
+      request = described_class.new('messages' => [{ 'role' => 'user', 'parts' => parts }])
+
+      expect { request.files }.to raise_error(ArgumentError, /http, https or base64/)
+    end
+  end
+
+  it 'reads the answers to questions' do
+    request = described_class.new('answers' => [{ 'id' => 'q1', 'value' => 'window' },
+                                                { 'id' => 'q2', 'declined' => true, 'note' => 'No idea' }])
+
+    expect(request.answers.map(&:question_id)).to eq(%w[q1 q2])
+    expect(request.answers.map(&:declined?)).to eq([false, true])
+    expect(request.answers.last.note).to eq('No idea')
+  end
+
   it 'has no files when the last message is not from the user' do
     request = described_class.new('messages' => [{ 'role' => 'assistant',
                                                    'parts' => [{ 'type' => 'file', 'url' => 'x' }] }])
