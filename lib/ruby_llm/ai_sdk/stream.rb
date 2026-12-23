@@ -96,20 +96,10 @@ module RubyLLM
 
       def append(message)
         case message.role
-        when :assistant then finish_step(message)
+        when :assistant then @writer.finish_step(Parts.step(message))
         when :tool then tool_result(message)
         when :user then @writer.emit Parts.queued_message(message)
         end
-      end
-
-      def finish_step(message)
-        @writer.start_step
-        @writer.close_part
-        message.tool_calls.each { |call| @writer.emit Parts.tool_call(call) }
-        [*Parts.server_tools(message), *Parts.files(message), *Parts.sources(message)].each do |part|
-          @writer.emit part
-        end
-        @writer.finish_step
       end
 
       def tool_result(message)

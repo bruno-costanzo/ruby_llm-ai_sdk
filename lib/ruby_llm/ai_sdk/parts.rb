@@ -10,11 +10,15 @@ module RubyLLM
         stop: 'stop',
         halted: 'stop',
         max_tokens: 'length',
-        content_filter: 'content-filter',
-        tool_calls: 'tool-calls'
+        content_filter: 'content-filter'
       }.freeze
 
       module_function
+
+      # What follows the text of an assistant message.
+      def step(message)
+        message.tool_calls.map { |call| tool_call(call) } + server_tools(message) + files(message) + sources(message)
+      end
 
       def tool_call(call)
         { type: 'tool-input-available', toolCallId: call.id, toolName: call.name, input: call.arguments,
@@ -86,14 +90,11 @@ module RubyLLM
       end
 
       def question(question)
-        return approval(question.tool_call) if question.approval?
+        call_id = question.tool_call.id
+        return { type: 'tool-approval-request', toolCallId: call_id, approvalId: call_id } if question.approval?
 
-        data 'question', question.id, toolCallId: question.tool_call.id, message: question.message,
-                                      url: question.url, fields: question.fields.map { |field| field(field) }
-      end
-
-      def approval(call)
-        { type: 'tool-approval-request', toolCallId: call.id, approvalId: call.id }
+        data 'question', question.id, toolCallId: call_id, message: question.message, url: question.url,
+                                      fields: question.fields.map { |field| field(field) }
       end
 
       def field(field)
