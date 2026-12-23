@@ -253,9 +253,8 @@ RSpec.describe RubyLLM::AiSdk::Stream do
   end
 
   it 'reports a queued message that joins the turn' do
-    chat = stubbed_chat(turn(lambda {
-      chat.queue('In Fahrenheit')
-    }, weather_call), turn(assistant('70°F')), tools: [weather])
+    chat = stubbed_chat(turn(-> { chat.queue('In Fahrenheit') }, weather_call),
+                        turn(assistant('70°F')), tools: [weather])
 
     described_class.new(chat, io).ask('Weather in Paris?')
 
