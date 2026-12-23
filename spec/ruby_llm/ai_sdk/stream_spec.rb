@@ -31,7 +31,7 @@ RSpec.describe RubyLLM::AiSdk::Stream do
     described_class.new(chat, io).ask('Hi')
 
     expect(types(io)).to eq(%w[start start-step text-start text-delta text-delta text-end finish-step
-                               finish] + ['[DONE]'])
+                               finish [DONE]])
     expect(events(io).select { |e| e['type'] == 'text-delta' }.map { |e| e['delta'] }).to eq(%w[Hel lo])
     expect(event(io, 'start')['messageId']).to start_with('msg_')
   end
@@ -46,14 +46,13 @@ RSpec.describe RubyLLM::AiSdk::Stream do
   end
 
   it 'streams tool calls and their results across steps' do
-    call = assistant(tool_calls: { 'call_1' => ['weather', { 'city' => 'Paris' }] })
-    chat = stubbed_chat(turn(call), turn(chunk('21°C'), assistant('21°C')), tools: [weather])
+    chat = stubbed_chat(turn(weather_call), turn(chunk('21°C'), assistant('21°C')), tools: [weather])
 
     described_class.new(chat, io).ask('Weather in Paris?')
 
     expect(types(io)).to eq(
       %w[start start-step tool-input-available finish-step tool-output-available
-         start-step text-start text-delta text-end finish-step finish] + ['[DONE]']
+         start-step text-start text-delta text-end finish-step finish [DONE]]
     )
     id = chat.messages[1].tool_calls.first.id
     expect(event(io, 'tool-input-available')).to include('toolCallId' => id, 'toolName' => 'weather',
@@ -63,16 +62,15 @@ RSpec.describe RubyLLM::AiSdk::Stream do
   end
 
   it 'streams the input of a tool call as the model writes it' do
-    call = assistant(tool_calls: { 'call_1' => ['weather', { 'city' => 'Paris' }] })
     fragments = [tool_chunk(0, id: 'call_1', name: 'weather'), tool_chunk(0, arguments: '{"city":'),
                  tool_chunk(0, arguments: '"Paris"}')]
-    chat = stubbed_chat(turn(chunk('Let me see'), *fragments, call), turn(assistant('21°C')), tools: [weather])
+    chat = stubbed_chat(turn(chunk('Let me see'), *fragments, weather_call), turn(assistant('21°C')), tools: [weather])
 
     described_class.new(chat, io).ask('Weather in Paris?')
 
     expect(types(io)[4..9]).to eq(%w[text-end tool-input-start tool-input-delta tool-input-delta
                                      tool-input-available finish-step])
-    expect(events(io).filter_map { |e| e['inputTextDelta'] if e.is_a?(Hash) }.join).to eq('{"city":"Paris"}')
+    expect(events(io).filter_map { |e| e['inputTextDelta'] }.join).to eq('{"city":"Paris"}')
     expect(events(io)[5..8].map { |e| e['toolCallId'] }.uniq.size).to eq(1)
   end
 
@@ -127,7 +125,7 @@ RSpec.describe RubyLLM::AiSdk::Stream do
     described_class.new(chat, io).ask('Refund order 42')
 
     expect(types(io)).to eq(%w[start start-step tool-input-available finish-step tool-approval-request
-                               finish] + ['[DONE]'])
+                               finish [DONE]])
     id = chat.pending_questions.first.id
     expect(event(io, 'tool-approval-request')).to include('toolCallId' => id, 'approvalId' => id)
   end
@@ -140,7 +138,7 @@ RSpec.describe RubyLLM::AiSdk::Stream do
     described_class.new(chat, io).serve('messages' => [approval_message(id, true)])
 
     expect(types(io)).to eq(%w[start tool-output-available start-step text-start text-delta text-end finish-step
-                               finish] + ['[DONE]'])
+                               finish [DONE]])
     expect(event(io, 'tool-output-available')).to include('toolCallId' => id, 'output' => 'refunded 42')
     expect(event(io, 'start')['messageId']).to eq('msg_shown')
   end
@@ -233,7 +231,7 @@ RSpec.describe RubyLLM::AiSdk::Stream do
 
     described_class.new(chat, io).ask('Who made Ruby?')
 
-    expect(types(io)).to eq(%w[start start-step source-url source-document finish-step finish] + ['[DONE]'])
+    expect(types(io)).to eq(%w[start start-step source-url source-document finish-step finish [DONE]])
     expect(event(io, 'source-url')).to include('url' => 'https://ruby-lang.org', 'title' => 'Ruby')
     expect(event(io, 'source-document')).to include('title' => 'facts.pdf', 'mediaType' => 'application/pdf')
     expect(event(io, 'source-document').dig('providerMetadata', 'rubyllm', 'cited_text')).to eq('Matz')
@@ -255,13 +253,14 @@ RSpec.describe RubyLLM::AiSdk::Stream do
   end
 
   it 'reports a queued message that joins the turn' do
-    call = assistant(tool_calls: { 'call_1' => ['weather', { 'city' => 'Paris' }] })
-    chat = stubbed_chat(turn(-> { chat.queue('In Fahrenheit') }, call), turn(assistant('70°F')), tools: [weather])
+    chat = stubbed_chat(turn(lambda {
+      chat.queue('In Fahrenheit')
+    }, weather_call), turn(assistant('70°F')), tools: [weather])
 
     described_class.new(chat, io).ask('Weather in Paris?')
 
     expect(types(io)).to eq(%w[start start-step tool-input-available finish-step tool-output-available
-                               data-queued-message start-step finish-step finish] + ['[DONE]'])
+                               data-queued-message start-step finish-step finish [DONE]])
     expect(event(io, 'data-queued-message').dig('data', 'text')).to eq('In Fahrenheit')
   end
 
@@ -269,7 +268,7 @@ RSpec.describe RubyLLM::AiSdk::Stream do
     chat = stubbed_chat(turn(chunk('Hel'), -> { chat.cancel }, chunk('lo'), assistant('Hello')))
 
     expect(described_class.new(chat, io).ask('Hi')).to be_nil
-    expect(types(io)).to eq(%w[start start-step text-start text-delta text-end finish-step abort] + ['[DONE]'])
+    expect(types(io)).to eq(%w[start start-step text-start text-delta text-end finish-step abort [DONE]])
   end
 
   it 'finishes with the reason and the metadata of the answer' do
@@ -307,7 +306,7 @@ RSpec.describe RubyLLM::AiSdk::Stream do
 
     expect { described_class.new(chat, io).serve('messages' => [{ 'role' => 'user', 'parts' => [file] }]) }
       .to raise_error(ArgumentError)
-    expect(types(io)).to eq(%w[start error] + ['[DONE]'])
+    expect(types(io)).to eq(%w[start error [DONE]])
     expect(chat.messages).to be_empty
   end
 
@@ -315,7 +314,11 @@ RSpec.describe RubyLLM::AiSdk::Stream do
     chat = stubbed_chat(->(*, **) { raise RubyLLM::Error, 'boom' })
 
     expect { described_class.new(chat, io).ask('Hi') }.to raise_error(RubyLLM::Error, 'boom')
-    expect(types(io)).to eq(%w[start error] + ['[DONE]'])
+    expect(types(io)).to eq(%w[start error [DONE]])
+  end
+
+  def weather_call
+    assistant(tool_calls: { 'call_1' => ['weather', { 'city' => 'Paris' }] })
   end
 
   def refund_call

@@ -24,8 +24,5 @@ RSpec/ExampleLength:
 RSpec/MultipleExpectations:
   Max: 4
 
-Metrics/ClassLength:
-  Max: 150
-
 Metrics/MethodLength:
   Max: 15

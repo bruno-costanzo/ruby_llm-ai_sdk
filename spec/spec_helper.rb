@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'ruby_llm/ai_sdk'
-require 'stringio'
 
 Dir[File.join(__dir__, 'support', '*.rb')].each { |file| require file }
 
